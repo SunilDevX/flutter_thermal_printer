@@ -26,6 +26,9 @@
 * Bluetooth printing works on printers that reject MTU requests.
 * Bluetooth scanning no longer re-sends the list on every advertisement.
 * `isBleTurnedOnStream` emits the current state immediately, then each change.
+* Network: refused or unknown hosts report `printerConnected`, not `timeout`.
+* Network: a failed print no longer breaks the following prints.
+* Network: prints to a stalled printer fail after `writeTimeout` (30 s).
 
 **Improvements**
 
