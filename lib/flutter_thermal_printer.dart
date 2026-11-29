@@ -104,8 +104,9 @@ class FlutterThermalPrinter {
     chunkSize: chunkSize,
   );
 
-  /// Get available printers. NETWORK includes installed macOS print queues;
-  /// it does not scan the LAN for uninstalled printers or imply ESC/POS support.
+  /// Get available printers. NETWORK includes installed macOS and Windows
+  /// print queues; it does not scan the LAN for uninstalled printers or imply
+  /// ESC/POS support.
   Future<void> getPrinters({
     Duration refreshDuration = const Duration(seconds: 2),
     List<ConnectionType> connectionTypes = const [
@@ -291,8 +292,9 @@ class FlutterThermalPrinter {
 
     imagebytes = _buildImageRasterAvailable(imagebytes);
 
-    if ((Platform.isMacOS && printer.isSystemPrinter) ||
-        ((Platform.isMacOS || Platform.isWindows) &&
+    // Spooler queues take the whole raster as one job.
+    if ((Platform.isMacOS || Platform.isWindows) &&
+        (printer.isSystemPrinter ||
             printer.connectionType == ConnectionType.USB)) {
       List<int> raster;
       raster = ticket.imageRaster(imagebytes);
