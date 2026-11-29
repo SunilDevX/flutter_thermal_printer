@@ -47,6 +47,7 @@
 * `Printer` is now exported from the main package import.
 * Bluetooth prints start faster after the first one.
 * Windows: installed network printers appear in NETWORK scans.
+* Network printers now work through `connect()`, `printData()` and `printWidget()`.
 
 ## 2.3.0
 

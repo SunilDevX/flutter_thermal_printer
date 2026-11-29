@@ -11,6 +11,8 @@ import 'package:universal_ble/universal_ble.dart';
 import 'Windows/windows_stub.dart'
     if (dart.library.ffi) 'Windows/windows_platform.dart';
 import 'flutter_thermal_printer_platform_interface.dart';
+import 'network/network_print_result.dart';
+import 'network/network_printer.dart';
 import 'utils/ble_config.dart';
 import 'utils/printer.dart';
 
@@ -61,6 +63,30 @@ class PrinterManager {
   /// their connection type.
   bool _usesSystemQueue(Printer printer) =>
       (Platform.isMacOS || Platform.isWindows) && printer.isSystemPrinter;
+
+  /// One client per raw network printer address.
+  final Map<String, FlutterThermalPrinterNetwork> _networkClients = {};
+
+  /// The client for a raw network printer whose address is `host` or
+  /// `host:port`; port 9100 when none is given.
+  FlutterThermalPrinterNetwork? _networkClient(Printer printer) {
+    final address = printer.address ?? '';
+    if (_networkClients[address] case final client?) {
+      return client;
+    }
+    // A bare IPv6 address has colons but no port.
+    final uri = InternetAddress.tryParse(address) == null
+        ? Uri.tryParse('tcp://$address')
+        : null;
+    final host = uri == null ? address : uri.host;
+    if (host.isEmpty) {
+      return null;
+    }
+    return _networkClients[address] = FlutterThermalPrinterNetwork(
+      host,
+      port: uri?.hasPort ?? false ? uri!.port : 9100,
+    );
+  }
 
   /// Whether the Windows queue named like [printer] exists and is not
   /// paused or offline.
@@ -118,8 +144,9 @@ class PrinterManager {
   /// Connect to a printer device
   ///
   /// [device] The printer device to connect to.
-  /// [connectionTimeout] How long to wait for a BLE printer to connect.
-  /// Defaults to [BleConfig.connectionTimeout].
+  /// [connectionTimeout] How long to wait for a BLE or network printer to
+  /// connect. Defaults to [BleConfig.connectionTimeout] for BLE and 5 seconds
+  /// for network.
   Future<bool> connect(
     Printer device, {
     Duration? connectionTimeout,
@@ -134,6 +161,11 @@ class PrinterManager {
       } else {
         return FlutterThermalPrinterPlatform.instance.connect(device);
       }
+    } else if (device.connectionType == ConnectionType.NETWORK) {
+      final result = await _networkClient(
+        device,
+      )?.connect(timeout: connectionTimeout ?? connectionStabilizationDelay);
+      return result == NetworkPrintResult.success;
     } else if (device.connectionType == ConnectionType.BLE) {
       try {
         if (device.address == null) {
@@ -178,6 +210,8 @@ class PrinterManager {
       } else {
         return FlutterThermalPrinterPlatform.instance.isConnected(device);
       }
+    } else if (device.connectionType == ConnectionType.NETWORK) {
+      return _networkClients[device.address]?.isConnected ?? false;
     } else if (device.connectionType == ConnectionType.BLE) {
       try {
         if (device.address == null) {
@@ -209,6 +243,10 @@ class PrinterManager {
       } catch (e) {
         log('Failed to disconnect device: $e');
       }
+    }
+    if (device.connectionType == ConnectionType.NETWORK &&
+        !_usesSystemQueue(device)) {
+      await _networkClients[device.address]?.disconnect();
     }
     // USB devices don't need explicit disconnection
   }
@@ -301,8 +339,22 @@ class PrinterManager {
         log('Failed to print data to device $e');
         return false;
       }
+    } else if (printer.connectionType == ConnectionType.NETWORK) {
+      final client = _networkClient(printer);
+      if (client == null) {
+        log('Invalid network printer address ${printer.address}');
+        return false;
+      }
+      // Keep a connection the app opened; otherwise connect for this job only.
+      final result = await client.printTicket(
+        bytes,
+        isDisconnect: !client.isConnected,
+      );
+      if (result != NetworkPrintResult.success) {
+        log('Network print to ${client.connectionInfo} failed: ${result.msg}');
+      }
+      return result == NetworkPrintResult.success;
     }
-    // Raw IP printers go through FlutterThermalPrinterNetwork instead.
     log('printData does not support ${printer.connectionTypeString} printers');
     return false;
   }
