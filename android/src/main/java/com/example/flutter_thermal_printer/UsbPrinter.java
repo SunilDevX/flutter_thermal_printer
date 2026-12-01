@@ -155,9 +155,4 @@ public class UsbPrinter {
         UsbDevice device = findDevice(address, vendorId, productId);
         return device != null && usbManager.hasPermission(device);
     }
-
-    /** Each print opens and closes its own connection, so there is nothing to release. */
-    public boolean disconnect(String address, String vendorId, String productId) {
-        return isConnected(address, vendorId, productId);
-    }
 }

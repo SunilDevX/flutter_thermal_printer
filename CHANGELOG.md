@@ -10,6 +10,7 @@
 * `getPrinters()` throws when Bluetooth permission is denied or unsupported.
 * Android: a USB printer's `address` is now its device path.
 * Windows: printers report their real type; PDF and fax aren't USB.
+* Removed unused `PrinterManager.initialize()` and dead platform-interface methods.
 
 **Fixes**
 
@@ -41,6 +42,8 @@
 * Windows: printing no longer blocks the UI.
 * Windows: paused or offline printers report as not connected.
 * Windows: scanning no longer fails when no printer is installed.
+* `PrinterManager.dispose()` no longer breaks the manager for later use.
+* macOS: printing no longer logs every job to the console.
 
 **Improvements**
 

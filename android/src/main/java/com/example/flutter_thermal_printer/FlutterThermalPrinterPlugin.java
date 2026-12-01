@@ -50,12 +50,6 @@ public class FlutterThermalPrinterPlugin implements FlutterPlugin, MethodCallHan
               result.success(usbPrinter.connect(call.argument("address"), vendorId, productId));
               break;
           }
-          case "disconnect": {
-              String vendorId = call.argument("vendorId");
-              String productId = call.argument("productId");
-              result.success(usbPrinter.disconnect(call.argument("address"), vendorId, productId));
-              break;
-          }
           case "printText": {
               String vendorId = call.argument("vendorId");
               String productId = call.argument("productId");

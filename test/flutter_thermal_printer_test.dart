@@ -27,18 +27,6 @@ class MockFlutterThermalPrinterPlatform
 
   @override
   Future<bool> isConnected(Printer device) async => false;
-
-  @override
-  Future<dynamic> convertImageToGrayscale(Uint8List? value) async => value;
-
-  @override
-  Future<bool> disconnect(Printer device) async => true;
-
-  @override
-  Future<void> stopScan() async {}
-
-  @override
-  Future<void> getPrinters() async {}
 }
 
 void main() {

@@ -163,6 +163,13 @@ void main() {
       });
     });
 
+    test('the manager keeps working after dispose()', () async {
+      await PrinterManager.instance.dispose();
+      final next = PrinterManager.instance.devicesStream.first;
+      PrinterManager.instance.sortDevices();
+      await expectLater(next, completes);
+    });
+
     group('bleConfig', () {
       test('has default config with 10 second delay', () {
         final config = PrinterManager.instance.bleConfig;

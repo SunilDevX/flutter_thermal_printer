@@ -10,10 +10,8 @@ class MockFlutterThermalPrinterPlatform extends FlutterThermalPrinterPlatform
   List<Map<String, dynamic>>? usbDevicesToReturn;
   bool connectResult = true;
   bool isConnectedResult = false;
-  bool disconnectResult = true;
   bool printTextResult = true;
   Duration printTextDelay = Duration.zero;
-  dynamic convertImageResult;
 
   /// `start <first byte>` / `end <first byte>` per printText call, in order.
   final List<String> printLog = [];
@@ -28,11 +26,9 @@ class MockFlutterThermalPrinterPlatform extends FlutterThermalPrinterPlatform
     usbDevicesToReturn = null;
     connectResult = true;
     isConnectedResult = false;
-    disconnectResult = true;
     printTextResult = true;
     printTextDelay = Duration.zero;
     printLog.clear();
-    convertImageResult = null;
   }
 
   @override
@@ -62,13 +58,6 @@ class MockFlutterThermalPrinterPlatform extends FlutterThermalPrinterPlatform
   }
 
   @override
-  Future<bool> disconnect(Printer device) async {
-    methodCalls.add('disconnect');
-    methodArguments.add(device);
-    return disconnectResult;
-  }
-
-  @override
   Future<bool> printText(Printer device, Uint8List data, {String? path}) async {
     methodCalls.add('printText');
     methodArguments.add({'device': device, 'data': data, 'path': path});
@@ -76,22 +65,5 @@ class MockFlutterThermalPrinterPlatform extends FlutterThermalPrinterPlatform
     await Future<void>.delayed(printTextDelay);
     printLog.add('end ${data.first}');
     return printTextResult;
-  }
-
-  @override
-  Future<dynamic> convertImageToGrayscale(Uint8List? value) async {
-    methodCalls.add('convertImageToGrayscale');
-    methodArguments.add(value);
-    return convertImageResult ?? value;
-  }
-
-  @override
-  Future<void> stopScan() async {
-    methodCalls.add('stopScan');
-  }
-
-  @override
-  Future<void> getPrinters() async {
-    methodCalls.add('getPrinters');
   }
 }

@@ -37,22 +37,4 @@ abstract class FlutterThermalPrinterPlatform extends PlatformInterface {
   Future<bool> isConnected(Printer device) {
     throw UnimplementedError('isConnected() has not been implemented.');
   }
-
-  Future<dynamic> convertImageToGrayscale(Uint8List? value) {
-    throw UnimplementedError(
-      'convertImageToGrayscale() has not been implemented.',
-    );
-  }
-
-  Future<bool> disconnect(Printer device) {
-    throw UnimplementedError('disconnect() has not been implemented.');
-  }
-
-  Future<void> stopScan() {
-    throw UnimplementedError('stopScan() has not been implemented.');
-  }
-
-  Future<void> getPrinters() {
-    throw UnimplementedError('getPrinters() has not been implemented.');
-  }
 }

@@ -39,7 +39,6 @@ class PrinterManager {
 
   StreamSubscription? _bleSubscription;
   StreamSubscription? _usbSubscription;
-  StreamSubscription? _bleAvailabilitySubscription;
   final Map<String, StreamSubscription<bool>> _bleConnectionSubscriptions =
       <String, StreamSubscription<bool>>{};
   Timer? _bleStateSyncTimer;
@@ -101,20 +100,6 @@ class PrinterManager {
     }
   }
 
-  /// Initialize the manager and check BLE availability
-  Future<void> initialize() async {
-    try {
-      // Check BLE availability
-      final isAvailable = await UniversalBle.getBluetoothAvailabilityState();
-      log('Bluetooth availability: $isAvailable');
-
-      // Note: Universal BLE may not have real-time availability change streams
-      // Users should check availability before scanning
-    } catch (e) {
-      log('Failed to initialize printer manager: $e');
-    }
-  }
-
   /// Optimized stop scanning with better resource cleanup
   Future<void> stopScan({bool stopBle = true, bool stopUsb = true}) async {
     try {
@@ -134,12 +119,9 @@ class PrinterManager {
     }
   }
 
-  /// Dispose all resources
-  Future<void> dispose() async {
-    await stopScan();
-    await _bleAvailabilitySubscription?.cancel();
-    await _devicesStream.close();
-  }
+  /// Stops scanning. The manager is a singleton, so it stays usable and
+  /// [devicesStream] stays open.
+  Future<void> dispose() => stopScan();
 
   /// Connect to a printer device
   ///
