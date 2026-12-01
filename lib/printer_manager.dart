@@ -53,15 +53,27 @@ class PrinterManager {
   final Map<String, ({BleCharacteristic characteristic, int chunkSize})>
   _bleWriteTargets = {};
 
-  static const String _channelName = 'flutter_thermal_printer/events';
-  final EventChannel _eventChannel = const EventChannel(_channelName);
-
   final List<Printer> _devices = [];
   Set<ConnectionType> _scanConnectionTypes = ConnectionType.values.toSet();
   int _queueScanGeneration = 0;
 
-  bool _usesMacOSQueue(Printer printer) =>
-      Platform.isMacOS && printer.isSystemPrinter;
+  /// macOS and Windows print queues go through the OS spooler, whatever
+  /// their connection type.
+  bool _usesSystemQueue(Printer printer) =>
+      (Platform.isMacOS || Platform.isWindows) && printer.isSystemPrinter;
+
+  /// Whether the Windows queue named like [printer] exists and is not
+  /// paused or offline.
+  bool _windowsQueueReady(Printer printer) {
+    try {
+      return PrinterNames(PRINTER_ENUM_LOCAL).all().any(
+        (queue) => queue.name == printer.name && (queue.isConnected ?? false),
+      );
+    } catch (e) {
+      log('Failed to read Windows printer state: $e');
+      return false;
+    }
+  }
 
   /// Initialize the manager and check BLE availability
   Future<void> initialize() async {
@@ -114,11 +126,11 @@ class PrinterManager {
     @Deprecated('Use connectionTimeout instead.')
     Duration? connectionStabilizationDelay,
   }) async {
-    if (_usesMacOSQueue(device) ||
+    if (_usesSystemQueue(device) ||
         device.connectionType == ConnectionType.USB) {
       if (Platform.isWindows) {
-        // Windows USB connection - device is already available, no connection needed
-        return true;
+        // The spooler opens the port per job; there is nothing to connect.
+        return _windowsQueueReady(device);
       } else {
         return FlutterThermalPrinterPlatform.instance.connect(device);
       }
@@ -159,11 +171,10 @@ class PrinterManager {
 
   /// Check if a device is connected
   Future<bool> isConnected(Printer device) async {
-    if (_usesMacOSQueue(device) ||
+    if (_usesSystemQueue(device) ||
         device.connectionType == ConnectionType.USB) {
       if (Platform.isWindows) {
-        // For Windows USB printers, they're always "connected" if they're available
-        return true;
+        return _windowsQueueReady(device);
       } else {
         return FlutterThermalPrinterPlatform.instance.isConnected(device);
       }
@@ -246,16 +257,12 @@ class PrinterManager {
     required bool longData,
     int? chunkSize,
   }) async {
-    if (_usesMacOSQueue(printer) ||
+    if (_usesSystemQueue(printer) ||
         printer.connectionType == ConnectionType.USB) {
-      if (Platform.isWindows) {
-        // Windows USB printing using Win32 API
-        return using(
-          (alloc) => RawPrinter(printer.name!, alloc).printEscPosWin32(bytes),
-        );
-      }
-      // Non-Windows USB printing
       try {
+        if (Platform.isWindows) {
+          return await printRawWin32(printer.name!, bytes);
+        }
         return await FlutterThermalPrinterPlatform.instance.printText(
           printer,
           Uint8List.fromList(bytes),
@@ -342,8 +349,8 @@ class PrinterManager {
     );
   }
 
-  /// Discover BLE and USB printers, plus installed network queues on macOS.
-  /// Network discovery on other platforms still requires an explicit IP address.
+  /// Discover BLE and USB printers, plus installed network queues on macOS
+  /// and Windows. Network discovery elsewhere still needs an explicit IP.
   Future<void> getPrinters({
     Duration refreshDuration = const Duration(seconds: 2),
     List<ConnectionType> connectionTypes = const [
@@ -362,12 +369,19 @@ class PrinterManager {
     _usbSubscription = null;
     sortDevices();
 
-    if (Platform.isMacOS &&
-        (connectionTypes.contains(ConnectionType.USB) ||
-            connectionTypes.contains(ConnectionType.NETWORK))) {
-      await _getMacOSPrinters(refreshDuration);
-    } else if (connectionTypes.contains(ConnectionType.USB)) {
-      await _getUSBPrinters(refreshDuration);
+    final wantsQueues =
+        connectionTypes.contains(ConnectionType.USB) ||
+        connectionTypes.contains(ConnectionType.NETWORK);
+    if (Platform.isMacOS && wantsQueues) {
+      await _pollPrinters(refreshDuration, _macOSQueues);
+    } else if (Platform.isWindows && wantsQueues) {
+      await _pollPrinters(
+        refreshDuration,
+        () async => PrinterNames(PRINTER_ENUM_LOCAL).all(),
+      );
+    } else if (Platform.isAndroid &&
+        connectionTypes.contains(ConnectionType.USB)) {
+      await _pollPrinters(refreshDuration, _androidUsbPrinters);
     }
 
     if (connectionTypes.contains(ConnectionType.BLE)) {
@@ -375,36 +389,32 @@ class PrinterManager {
     }
   }
 
-  /// The native macOS API enumerates installed queues of every transport.
-  Future<void> _getMacOSPrinters(Duration refreshDuration) async {
+  /// Fetches now and then every [refreshDuration], replacing the USB and
+  /// print-queue entries each time so unplugged or deleted printers leave the
+  /// list. [devicesStream] only hears about real changes.
+  Future<void> _pollPrinters(
+    Duration refreshDuration,
+    Future<List<Printer>> Function() fetch,
+  ) async {
     final generation = _queueScanGeneration;
+    String? last;
     Future<void> refresh() async {
-      final records = await FlutterThermalPrinterPlatform.instance
-          .startUsbScan();
-      final printers = <Printer>[];
-      for (final record in records) {
-        final printer = Printer.fromJson(Map<String, dynamic>.from(record));
-        final isConnected = await FlutterThermalPrinterPlatform.instance
-            .isConnected(printer);
-        printers.add(printer.copyWith(isConnected: isConnected));
-      }
-      // Replace the queue snapshot so removed queues and changed transports
-      // cannot leave stale entries in the list.
-      if (generation != _queueScanGeneration) {
+      final printers = await fetch();
+      final snapshot = printers.map((p) => p.toJson()).toList().toString();
+      if (generation != _queueScanGeneration || snapshot == last) {
         return;
       }
+      last = snapshot;
       _devices
-        ..removeWhere((printer) => printer.isSystemPrinter)
+        ..removeWhere(
+          (p) => p.isSystemPrinter || p.connectionType == ConnectionType.USB,
+        )
         ..addAll(printers);
       sortDevices();
     }
 
-    await refresh();
-    if (generation != _queueScanGeneration) {
-      return;
-    }
     var refreshing = false;
-    _usbSubscription = Stream.periodic(refreshDuration).listen((_) async {
+    Future<void> guardedRefresh() async {
       if (refreshing) {
         return;
       }
@@ -412,118 +422,51 @@ class PrinterManager {
       try {
         await refresh();
       } catch (e) {
-        log('Failed to refresh macOS printer queues: $e');
+        log('Failed to refresh printers: $e');
       } finally {
         refreshing = false;
       }
-    });
+    }
+
+    await guardedRefresh();
+    if (generation != _queueScanGeneration) {
+      return;
+    }
+    _usbSubscription = Stream.periodic(
+      refreshDuration,
+    ).listen((_) => unawaited(guardedRefresh()));
   }
 
-  /// USB printer discovery for all platforms
-  Future<void> _getUSBPrinters(Duration refreshDuration) async {
-    try {
-      if (Platform.isWindows) {
-        // Windows USB printer discovery using Win32 API
-        await _usbSubscription?.cancel();
-        _usbSubscription = Stream.periodic(refreshDuration, (x) => x).listen((
-          event,
-        ) async {
-          final devices = PrinterNames(PRINTER_ENUM_LOCAL);
-          final tempList = <Printer>[];
-
-          for (final printerName in devices.all()) {
-            final device = Printer(
-              vendorId: printerName,
-              productId: 'N/A',
-              name: printerName,
-              connectionType: ConnectionType.USB,
-              address: printerName,
-              isConnected: true,
-            );
-            tempList.add(device);
-          }
-
-          // Update devices list and stream
-          for (final printer in tempList) {
-            _updateOrAddPrinter(printer);
-          }
-          sortDevices();
-        });
-      } else {
-        // Non-Windows USB printer discovery
-        final devices = await FlutterThermalPrinterPlatform.instance
-            .startUsbScan();
-
-        final usbPrinters = <Printer>[];
-        for (final map in devices) {
-          final printer = Printer(
-            vendorId: map['vendorId'].toString(),
-            productId: map['productId'].toString(),
-            name: map['name'],
-            connectionType: ConnectionType.USB,
-            address: map['vendorId'].toString(),
-            isConnected: false,
-          );
-          final isConnected = await FlutterThermalPrinterPlatform.instance
-              .isConnected(printer);
-          usbPrinters.add(printer.copyWith(isConnected: isConnected));
-        }
-
-        for (final printer in usbPrinters) {
-          _updateOrAddPrinter(printer);
-        }
-        if (Platform.isAndroid) {
-          await _usbSubscription?.cancel();
-          _usbSubscription = _eventChannel.receiveBroadcastStream().listen((
-            event,
-          ) {
-            final map = Map<String, dynamic>.from(event);
-            _updateOrAddPrinter(
-              Printer(
-                vendorId: map['vendorId'].toString(),
-                productId: map['productId'].toString(),
-                name: map['name'],
-                connectionType: ConnectionType.USB,
-                address: map['vendorId'].toString(),
-                isConnected: map['connected'] ?? false,
-              ),
-            );
-          });
-        } else {
-          await _usbSubscription?.cancel();
-          _usbSubscription = Stream.periodic(refreshDuration, (x) => x).listen((
-            event,
-          ) async {
-            final devices = await FlutterThermalPrinterPlatform.instance
-                .startUsbScan();
-
-            final usbPrinters = <Printer>[];
-            for (final map in devices) {
-              final printer = Printer(
-                vendorId: map['vendorId'].toString(),
-                productId: map['productId'].toString(),
-                name: map['name'],
-                connectionType: ConnectionType.USB,
-                address: map['vendorId'].toString(),
-                isConnected: false,
-              );
-              final isConnected = await FlutterThermalPrinterPlatform.instance
-                  .isConnected(printer);
-              usbPrinters.add(printer.copyWith(isConnected: isConnected));
-            }
-
-            for (final printer in usbPrinters) {
-              _updateOrAddPrinter(printer);
-            }
-            sortDevices();
-          });
-        }
-
-        sortDevices();
-      }
-    } catch (e) {
-      log('$e [USB Connection]');
+  /// The native macOS API enumerates installed queues of every transport.
+  Future<List<Printer>> _macOSQueues() async {
+    final records = await FlutterThermalPrinterPlatform.instance.startUsbScan();
+    final printers = <Printer>[];
+    for (final record in records) {
+      final printer = Printer.fromJson(Map<String, dynamic>.from(record));
+      final isConnected = await FlutterThermalPrinterPlatform.instance
+          .isConnected(printer);
+      printers.add(printer.copyWith(isConnected: isConnected));
     }
+    return printers;
+  }
+
+  Future<List<Printer>> _androidUsbPrinters() async {
+    final records = await FlutterThermalPrinterPlatform.instance.startUsbScan();
+    final printers = <Printer>[];
+    for (final map in records) {
+      printers.add(
+        Printer(
+          vendorId: map['vendorId'].toString(),
+          productId: map['productId'].toString(),
+          name: map['name'],
+          connectionType: ConnectionType.USB,
+          // The device path tells two printers of the same model apart.
+          address: (map['address'] ?? map['vendorId']).toString(),
+          isConnected: map['connected'] ?? false,
+        ),
+      );
+    }
+    return printers;
   }
 
   /// Universal BLE scanner implementation for all platforms

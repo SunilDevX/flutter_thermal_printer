@@ -4,9 +4,16 @@
 // https://learn.microsoft.com/windows/win32/printdocs/sending-data-directly-to-a-printer
 
 import 'dart:ffi';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
+
+/// Prints on a background isolate, since the spooler calls block until the
+/// job is queued. Returns whether the spooler accepted every byte.
+Future<bool> printRawWin32(String printerName, List<int> data) => Isolate.run(
+  () => using((alloc) => RawPrinter(printerName, alloc).printEscPosWin32(data)),
+);
 
 class RawPrinter {
   RawPrinter(this.printerName, this.alloc);
@@ -33,17 +40,16 @@ class RawPrinter {
     var written = false;
 
     if (StartDocPrinter(printerHandle, 1, docInfo.cast()) != 0) {
-      StartPagePrinter(printerHandle);
+      if (StartPagePrinter(printerHandle)) {
+        final buffer = alloc<Uint8>(data.length);
+        buffer.asTypedList(data.length).setAll(0, data);
+        final bytesWritten = alloc<Uint32>();
 
-      final buffer = alloc<Uint8>(data.length);
-      buffer.asTypedList(data.length).setAll(0, data);
-      final bytesWritten = alloc<Uint32>();
-
-      written =
-          WritePrinter(printerHandle, buffer, data.length, bytesWritten) &&
-          bytesWritten.value == data.length;
-
-      EndPagePrinter(printerHandle);
+        written =
+            WritePrinter(printerHandle, buffer, data.length, bytesWritten) &&
+            bytesWritten.value == data.length;
+        written = EndPagePrinter(printerHandle) && written;
+      }
       written = EndDocPrinter(printerHandle) && written;
     }
 

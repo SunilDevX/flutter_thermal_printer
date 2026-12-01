@@ -26,9 +26,12 @@ class Printer extends BleDevice {
       return Printer(
         address: json['address'] as String?,
         name: json['name'] as String?,
-        connectionType: json['queueName'] != null
-            ? connectionTypeFromDeviceUri(json['deviceUri'] as String?)
-            : _getConnectionTypeFromString(json['connectionType'] as String?),
+        // Native queue records carry no type; classify them by device URI.
+        connectionType:
+            _getConnectionTypeFromString(json['connectionType'] as String?) ??
+            (json['queueName'] != null
+                ? connectionTypeFromDeviceUri(json['deviceUri'] as String?)
+                : null),
         isConnected: json['isConnected'] as bool?,
         vendorId: json['vendorId']?.toString(),
         productId: json['productId']?.toString(),
@@ -49,11 +52,12 @@ class Printer extends BleDevice {
   final String? vendorId;
   final String? productId;
 
-  /// Native print queue destination URI, such as `usb://` or `dnssd://`.
-  /// A Bonjour URI is not an IP address for raw TCP printing.
+  /// Native print queue destination: a device URI on macOS, such as
+  /// `usb://` or `dnssd://`, or a port name on Windows, such as `USB001`.
+  /// Neither is an IP address for raw TCP printing.
   final String? deviceUri;
 
-  /// macOS system queue ID. These printers use the native printing backend
+  /// macOS or Windows print queue name. These printers use the OS spooler
   /// regardless of their USB, network, or unknown connection type.
   final String? queueName;
 

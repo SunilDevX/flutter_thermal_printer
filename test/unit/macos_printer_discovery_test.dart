@@ -144,6 +144,27 @@ void main() {
     );
 
     test(
+      'a removed queue leaves the list; unchanged polls stay quiet',
+      () async {
+        await manager.getPrinters(
+          connectionTypes: [ConnectionType.USB, ConnectionType.NETWORK],
+          refreshDuration: const Duration(milliseconds: 20),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final quietCount = snapshots.length;
+        expect(snapshots.last, hasLength(3));
+
+        platform.usbDevicesToReturn = [queue('USB printer', 'usb://printer/x')];
+        final printers = await manager.devicesStream
+            .firstWhere((printers) => printers.length == 1)
+            .timeout(const Duration(seconds: 2));
+        expect(printers.single.name, 'USB printer');
+        // getPrinters() emits once up front and once for the first poll.
+        expect(quietCount, 2);
+      },
+    );
+
+    test(
       'network and unknown queues retain native connection and print routing',
       () async {
         for (final uri in ['ipps://brother/ipp/print', null]) {

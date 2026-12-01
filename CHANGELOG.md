@@ -8,6 +8,8 @@
 * Removed the unused `printOnBle` parameter from `printWidget`.
 * Requires `universal_ble` 3.4.2; Bluetooth device IDs are now lower-case.
 * `getPrinters()` throws when Bluetooth permission is denied or unsupported.
+* Android: a USB printer's `address` is now its device path.
+* Windows: printers report their real type; PDF and fax aren't USB.
 
 **Fixes**
 
@@ -32,11 +34,19 @@
 * Network: refused or unknown hosts report `printerConnected`, not `timeout`.
 * Network: a failed print no longer breaks the following prints.
 * Network: prints to a stalled printer fail after `writeTimeout` (30 s).
+* Android: USB printers appear and disappear as you plug them.
+* Android: two USB printers of the same model both work.
+* Android: denying USB permission no longer shows the dialog twice.
+* Windows: removed printers leave the list.
+* Windows: printing no longer blocks the UI.
+* Windows: paused or offline printers report as not connected.
+* Windows: scanning no longer fails when no printer is installed.
 
 **Improvements**
 
 * `Printer` is now exported from the main package import.
 * Bluetooth prints start faster after the first one.
+* Windows: installed network printers appear in NETWORK scans.
 
 ## 2.3.0
 

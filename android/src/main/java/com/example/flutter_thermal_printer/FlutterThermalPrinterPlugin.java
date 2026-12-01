@@ -1,6 +1,5 @@
 package com.example.flutter_thermal_printer;
 
-import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -15,7 +14,6 @@ import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler;
 import io.flutter.plugin.common.MethodChannel.Result;
-import io.flutter.plugin.common.EventChannel;
 
 /** FlutterThermalPrinterPlugin */
 public class FlutterThermalPrinterPlugin implements FlutterPlugin, MethodCallHandler {
@@ -24,8 +22,6 @@ public class FlutterThermalPrinterPlugin implements FlutterPlugin, MethodCallHan
   /// This local reference serves to register the plugin with the Flutter Engine and unregister it
   /// when the Flutter Engine is detached from the Activity
   private MethodChannel channel;
-  private EventChannel eventChannel;
-  private Context context;
   private UsbPrinter usbPrinter;
   // One thread: USB jobs run in order, off the UI thread.
   private ExecutorService printExecutor;
@@ -34,11 +30,8 @@ public class FlutterThermalPrinterPlugin implements FlutterPlugin, MethodCallHan
   @Override
   public void onAttachedToEngine(@NonNull FlutterPluginBinding flutterPluginBinding) {
     channel = new MethodChannel(flutterPluginBinding.getBinaryMessenger(), "flutter_thermal_printer");
-    eventChannel = new EventChannel(flutterPluginBinding.getBinaryMessenger(), "flutter_thermal_printer/events");
     channel.setMethodCallHandler(this);
-    context = flutterPluginBinding.getApplicationContext();
-    usbPrinter = new UsbPrinter(context); 
-    eventChannel.setStreamHandler(usbPrinter);
+    usbPrinter = new UsbPrinter(flutterPluginBinding.getApplicationContext());
     printExecutor = Executors.newSingleThreadExecutor();
   }
 
@@ -54,21 +47,23 @@ public class FlutterThermalPrinterPlugin implements FlutterPlugin, MethodCallHan
           case "connect": {
               String vendorId = call.argument("vendorId");
               String productId = call.argument("productId");
-              result.success(usbPrinter.connect(vendorId, productId));
+              result.success(usbPrinter.connect(call.argument("address"), vendorId, productId));
               break;
           }
           case "disconnect": {
               String vendorId = call.argument("vendorId");
               String productId = call.argument("productId");
-              result.success(usbPrinter.disconnect(vendorId, productId));
+              result.success(usbPrinter.disconnect(call.argument("address"), vendorId, productId));
               break;
           }
           case "printText": {
               String vendorId = call.argument("vendorId");
               String productId = call.argument("productId");
+              // Dart sends the printer's address as "path".
+              String address = call.argument("path");
               List<Integer> data = call.argument("data");
               printExecutor.execute(() -> {
-                  boolean printed = usbPrinter.printText(vendorId, productId, data);
+                  boolean printed = usbPrinter.printText(address, vendorId, productId, data);
                   mainHandler.post(() -> result.success(printed));
               });
               break;
@@ -76,7 +71,7 @@ public class FlutterThermalPrinterPlugin implements FlutterPlugin, MethodCallHan
           case "isConnected": {
               String vendorId = call.argument("vendorId");
               String productId = call.argument("productId");
-              result.success(usbPrinter.isConnected(vendorId, productId));
+              result.success(usbPrinter.isConnected(call.argument("address"), vendorId, productId));
               break;
           }
           default:
