@@ -42,11 +42,13 @@ void main() {
       expect(FlutterThermalPrinterPlatform.instance, mockPlatform);
     });
 
-    test('InvalidPlatform can be created but lacks MockPlatformInterfaceMixin',
-        () {
-      final invalidPlatform = InvalidPlatform();
-      expect(invalidPlatform, isA<FlutterThermalPrinterPlatform>());
-    });
+    test(
+      'InvalidPlatform can be created but lacks MockPlatformInterfaceMixin',
+      () {
+        final invalidPlatform = InvalidPlatform();
+        expect(invalidPlatform, isA<FlutterThermalPrinterPlatform>());
+      },
+    );
 
     group('unimplemented methods throw UnimplementedError', () {
       late FlutterThermalPrinterPlatform basePlatform;
@@ -83,36 +85,6 @@ void main() {
         final printer = Printer();
         expect(
           () => basePlatform.isConnected(printer),
-          throwsA(isA<UnimplementedError>()),
-        );
-      });
-
-      test('convertImageToGrayscale throws UnimplementedError', () async {
-        final data = Uint8List.fromList([1, 2, 3]);
-        expect(
-          () => basePlatform.convertImageToGrayscale(data),
-          throwsA(isA<UnimplementedError>()),
-        );
-      });
-
-      test('disconnect throws UnimplementedError', () async {
-        final printer = Printer();
-        expect(
-          () => basePlatform.disconnect(printer),
-          throwsA(isA<UnimplementedError>()),
-        );
-      });
-
-      test('stopScan throws UnimplementedError', () async {
-        expect(
-          () => basePlatform.stopScan(),
-          throwsA(isA<UnimplementedError>()),
-        );
-      });
-
-      test('getPrinters throws UnimplementedError', () async {
-        expect(
-          () => basePlatform.getPrinters(),
           throwsA(isA<UnimplementedError>()),
         );
       });

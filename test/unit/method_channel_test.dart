@@ -34,10 +34,6 @@ void main() {
                 return true;
               case 'isConnected':
                 return true;
-              case 'convertimage':
-                return [1, 2, 3, 4];
-              case 'disconnect':
-                return true;
               default:
                 return null;
             }
@@ -188,48 +184,6 @@ void main() {
       test('returns connection state', () async {
         final printer = Printer();
         final result = await platform.isConnected(printer);
-        expect(result, true);
-      });
-    });
-
-    group('convertImageToGrayscale', () {
-      test('invokes convertimage with path data', () async {
-        final data = Uint8List.fromList([255, 128, 64, 32]);
-
-        await platform.convertImageToGrayscale(data);
-
-        expect(log.length, 1);
-        expect(log.first.method, 'convertimage');
-
-        final args = log.first.arguments as Map;
-        expect(args['path'], [255, 128, 64, 32]);
-      });
-
-      test('returns converted data', () async {
-        final data = Uint8List.fromList([255, 128, 64, 32]);
-        final result = await platform.convertImageToGrayscale(data);
-
-        expect(result, [1, 2, 3, 4]);
-      });
-    });
-
-    group('disconnect', () {
-      test('invokes disconnect with vendorId and productId', () async {
-        final printer = Printer(vendorId: '1234', productId: '5678');
-
-        await platform.disconnect(printer);
-
-        expect(log.length, 1);
-        expect(log.first.method, 'disconnect');
-
-        final args = log.first.arguments as Map;
-        expect(args['vendorId'], '1234');
-        expect(args['productId'], '5678');
-      });
-
-      test('returns disconnect result', () async {
-        final printer = Printer();
-        final result = await platform.disconnect(printer);
         expect(result, true);
       });
     });

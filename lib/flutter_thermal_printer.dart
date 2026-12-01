@@ -175,10 +175,8 @@ class FlutterThermalPrinter {
 
       // Ensure image width is compatible with thermal printers
       imagebytes = _buildImageRasterAvailable(imagebytes);
-      imagebytes = img.grayscale(imagebytes);
 
-      // Process image in optimized chunks
-      return _processImageInChunks(imagebytes, generator0);
+      return Uint8List.fromList(_processImageInChunks(imagebytes, generator0));
     } catch (e) {
       throw Exception('Failed to capture widget screenshot: $e');
     }
@@ -223,10 +221,10 @@ class FlutterThermalPrinter {
   // PRIVATE HELPER METHODS
   // ==========================================================================
 
-  /// Process image in optimized chunks for better memory management
-  /// Skip chunking for macOS platform
-  Uint8List _processImageInChunks(img.Image image, Generator generator) {
-    // For other platforms, use chunked approach
+  /// Raster bytes for [image] in 30-row bands, so printers with small
+  /// buffers never receive one huge image command. `imageRaster` converts to
+  /// grayscale itself.
+  List<int> _processImageInChunks(img.Image image, Generator generator) {
     const chunkHeight = 30;
     final totalHeight = image.height;
     final totalWidth = image.width;
@@ -253,7 +251,7 @@ class FlutterThermalPrinter {
       bytes.addAll(raster);
     }
 
-    return Uint8List.fromList(bytes);
+    return bytes;
   }
 
   /// Ensure image width is compatible with thermal printers (divisible by 8)
@@ -293,46 +291,19 @@ class FlutterThermalPrinter {
 
     imagebytes = _buildImageRasterAvailable(imagebytes);
 
-    // Spooler queues take the whole raster as one job.
-    if ((Platform.isMacOS || Platform.isWindows) &&
-        (printer.isSystemPrinter ||
-            printer.connectionType == ConnectionType.USB)) {
-      List<int> raster;
-      raster = ticket.imageRaster(imagebytes);
-      if (cutAfterPrinted) {
-        raster += ticket.cut();
-      }
-      return printData(printer, raster, longData: true, chunkSize: chunkSize);
-    } else {
-      // For other platforms, use chunked approach
-      const chunkHeight = 30;
-      final totalHeight = imagebytes.height;
-      final totalWidth = imagebytes.width;
-      final chunksCount = (totalHeight / chunkHeight).ceil();
-      var raster = <int>[];
-      // Print image in chunks
-      for (var i = 0; i < chunksCount; i++) {
-        final startY = i * chunkHeight;
-        final endY = (startY + chunkHeight > totalHeight)
-            ? totalHeight
-            : startY + chunkHeight;
-        final actualHeight = endY - startY;
-
-        final croppedImage = img.copyCrop(
-          imagebytes,
-          x: 0,
-          y: startY,
-          width: totalWidth,
-          height: actualHeight,
-        );
-
-        raster += ticket.imageRaster(croppedImage);
-      }
-      // One job, so another print cannot land between the image and its cut.
-      if (cutAfterPrinted) {
-        raster += ticket.cut();
-      }
-      return printData(printer, raster, longData: true, chunkSize: chunkSize);
-    }
+    // Spooler queues take the whole raster as one image command.
+    final raster =
+        (Platform.isMacOS || Platform.isWindows) &&
+            (printer.isSystemPrinter ||
+                printer.connectionType == ConnectionType.USB)
+        ? ticket.imageRaster(imagebytes)
+        : _processImageInChunks(imagebytes, ticket);
+    // One job, so another print cannot land between the image and its cut.
+    return printData(
+      printer,
+      [...raster, if (cutAfterPrinted) ...ticket.cut()],
+      longData: true,
+      chunkSize: chunkSize,
+    );
   }
 }

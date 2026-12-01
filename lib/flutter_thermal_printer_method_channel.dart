@@ -46,18 +46,4 @@ class MethodChannelFlutterThermalPrinter extends FlutterThermalPrinterPlatform {
   Future<bool> isConnected(Printer device) async =>
       await methodChannel.invokeMethod<bool>('isConnected', device.toJson()) ??
       false;
-
-  @override
-  Future<dynamic> convertImageToGrayscale(Uint8List? value) async =>
-      methodChannel.invokeMethod('convertimage', {
-        'path': List<int>.from(value!),
-      });
-
-  @override
-  Future<bool> disconnect(Printer device) async =>
-      await methodChannel.invokeMethod<bool>('disconnect', {
-        'vendorId': device.vendorId.toString(),
-        'productId': device.productId.toString(),
-      }) ??
-      false;
 }
