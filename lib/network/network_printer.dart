@@ -112,7 +112,7 @@ class FlutterThermalPrinterNetwork {
       _isConnected = false;
 
       if (timeout != null) {
-        await Future.delayed(timeout);
+        await Future<void>.delayed(timeout);
       }
 
       return NetworkPrintResult.success;

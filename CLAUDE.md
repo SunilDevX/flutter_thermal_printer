@@ -96,7 +96,7 @@ The project uses a very strict `analysis_options.yaml` (based on `flutter_lints`
 - `always_declare_return_types`
 - `avoid_print` — use `dart:developer`'s `log()` instead
 - `unawaited_futures` — must wrap fire-and-forget calls with `unawaited()`
-- `implicit-casts: false` and `implicit-dynamic: false`
+- `strict-casts`, `strict-inference` and `strict-raw-types` (analyzer `language:` options)
 
 ## Testing
 

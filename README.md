@@ -2,124 +2,134 @@
 
 <img src="https://res.cloudinary.com/daagzbhsu/image/upload/v1735536729/vxobf0gilq0pixfsnjw1.png" />
 
-
+Print ESC/POS receipts on thermal printers over Bluetooth Low Energy, USB and
+the network, from Android, iOS, macOS and Windows.
 
 ## Buy Me A Coffee
 If you find this project helpful and want to support its development, you can buy me a coffee:
 
 <a href="https://www.buymeacoffee.com/SunilDevX" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 
-## Getting Started
+## What works where
 
-This plugin is used to print data on thermal printers with ease across multiple platforms.
+| Connection                          | Android | iOS | macOS | Windows |
+| ----------------------------------- | :-----: | :-: | :---: | :-----: |
+| Bluetooth Low Energy                | ✅      | ✅  | ✅    | ✅      |
+| USB                                 | ✅      |     | ✅ ¹  | ✅ ¹    |
+| Network (raw TCP, port 9100)        | ✅      | ✅  | ✅    | ✅      |
+| Installed network print queues      |         |     | ✅ ¹  | ✅ ¹    |
 
-## 🎉 New Feature: USB Printing Services
+Every row supports scanning (except raw network, see below), `connect`,
+`printData` and `printWidget`.
 
-> **✨ Exciting Update!** We now support **USB printing services** across multiple platforms! Connect your thermal printers directly via USB for faster, more reliable printing without the need for wireless connections.
-> 
-> **Supported Platforms for USB:**
-> - 🤖 **Android** - Full USB support
-> - 🖥️ **Windows** - Complete USB integration  
-> - 🍎 **macOS** - Native USB connectivity
-> 
-> Experience enhanced printing performance with direct USB connections!
+- **Bluetooth means BLE only.** Many cheap printers speak only Classic
+  Bluetooth (SPP); they never appear in a scan.
+- ¹ On macOS and Windows, USB and network printers are the print queues
+  installed in the OS, so the printer needs a driver (on Windows, for example
+  the [XPrinter driver](https://www.xprintertech.com/drivers-2.html)). The
+  plugin sends raw ESC/POS bytes through the spooler.
 
-## Currently Supported
+## Install
 
-| Service                        | Android | iOS | macOS | Windows |
-| ------------------------------ | :-----: | :-: | :---: | :-----: |
-| Bluetooth                      | ✅      | ✅  | ✅    | ✅      |
-| USB                            | ✅      |     | ✅    | ✅      |
-| BLE                            | ✅      | ✅  | ✅    | ✅      |
-| WiFi                           | ✅      | ✅  | ✅    | ✅      |
-
-```dart
-final _flutterThermalPrinterPlugin = FlutterThermalPrinter.instance;
-
-// Enum ConnectionType
-enum ConnectionType {
-  BLE,
-  USB,
-  NETWORK,
-}
-
-// Additional Functions
-// Recommended Function for getting printers
-getPrinters(
-  refreshDuration: Duration,
-  connectionTypes: List<ConnectionType>,
-) {
-  // Supports WINDOWS, ANDROID , Macos for USB
-  // MAC, IOS, ANDROID, WINDOWS for BLUETOOTH.
-}
-
-// Refer to Example for Complete code 
+```sh
+flutter pub add flutter_thermal_printer
 ```
 
----
+Requires Flutter 3.38 or later.
 
-## macOS printer connection types
+## Platform setup
 
-Installed macOS print queues are classified using their native device URI:
-`usb://` is USB; `dnssd://`, `ipp://`, `ipps://`, `http://`, `https://`,
-`socket://`, `lpd://`, and `smb://` are NETWORK. Unknown or missing schemes
-have a null `connectionType` and display as `UNKNOWN`.
+### Android
 
-```dart
-await FlutterThermalPrinter.instance.getPrinters(
-  connectionTypes: [ConnectionType.USB, ConnectionType.BLE, ConnectionType.NETWORK],
-);
+Bluetooth permissions in `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="28" />
 ```
 
-The default scan includes all three types. An explicit USB-only scan excludes
-network queues; a NETWORK-only scan returns installed network queues on macOS.
-Unknown system queues appear when both USB and NETWORK are requested. This does
-not discover uninstalled LAN printers or identify thermal/ESC/POS compatibility.
+The runtime permission prompt appears when a scan starts. USB needs no
+manifest entry: `connect()` asks the user for access to the printer and
+returns `false` until it is granted. To open your app when a printer is
+plugged in, add a `USB_DEVICE_ATTACHED` intent filter with a
+`device_filter.xml`, as the [example app](example/android/app/src/main)
+does.
 
-`Printer.deviceUri` preserves the destination URI and `Printer.queueName` holds
-the macOS queue ID. System queues continue printing through the native macOS
-backend, including `printWidget`; a Bonjour/IPPS URI is not passed to the raw
-TCP network printer API. The queue's `isConnected` value still indicates that it
-is installed, not that the physical printer is reachable.
+### iOS
 
-Installed Windows queues work the same way. They are typed by port (`USB001` is
-USB; `IP_…`, `WSD…` and shared queues are NETWORK; PDF, fax, COM and LPT are
-unknown), `deviceUri` holds the port name, and paused or offline queues report
-`isConnected: false`.
+Add to `ios/Runner/Info.plist`:
 
-## Bluetooth Services
+```xml
+<key>NSBluetoothAlwaysUsageDescription</key>
+<string>Finds and connects to Bluetooth printers.</string>
+```
 
-| Feature                        | Android | iOS | macOS | Windows |
-| ------------------------------ | :-----: | :-: | :---: | :-----: |
-| Start scanning                 | ✅      | ✅  | ✅    | ✅      |
-| Stop scanning                  | ✅      | ✅  | ✅    | ✅      |
-| Connect printer                | ✅      | ✅  | ✅    | ✅      |
-| Disconnect printer             | ✅      | ✅  | ✅    | ✅      |
-| Print data                     | ✅      | ✅  | ✅    | ✅      |
-| Print widget                   | ✅      | ✅  | ✅    | ✅      |
+### macOS
 
----
+Add the same `NSBluetoothAlwaysUsageDescription` key to
+`macos/Runner/Info.plist`, and these entitlements to both
+`DebugProfile.entitlements` and `Release.entitlements`:
 
-## USB Services
+```xml
+<key>com.apple.security.device.bluetooth</key>
+<true/>
+<key>com.apple.security.network.client</key>
+<true/>
+<key>com.apple.security.print</key>
+<true/>
+```
 
-| Feature                        | Android | iOS | macOS | Windows |
-| ------------------------------ | :-----: | :-: | :---: | :-----: |
-| Start scanning                 | ✅      |     | ✅    | ✅      |
-| Stop scanning                  | ✅      |     | ✅    | ✅      |
-| Connect printer                | ✅      |     | ✅    | ✅      |
-| Print data                     | ✅      |     | ✅    | ✅      |
-| Print widget                   | ✅      |     | ✅    | ✅      |
+### Windows
 
----
+Install the printer in Windows with its driver. Nothing else is needed.
 
-## WiFi Services
+## Quick start
 
-| Feature                        | Android | iOS | macOS | Windows |
-| ------------------------------ | :-----: | :-: | :---: | :-----: |
-| Connect printer                | ✅      | ✅  | ✅    | ✅      |
-| Disconnect printer             | ✅      | ✅  | ✅    | ✅      |
-| Print data                     | ✅      | ✅  | ✅    | ✅      |
-| Print widget                   | ✅      | ✅  | ✅    | ✅      |
+```dart
+final thermal = FlutterThermalPrinter.instance;
+
+// Listen first: the list is re-sent whenever a printer appears, leaves or
+// changes connection state.
+final subscription = thermal.devicesStream.listen((printers) {
+  setState(() => _printers = printers);
+});
+
+try {
+  await thermal.getPrinters(
+    connectionTypes: [ConnectionType.BLE, ConnectionType.USB],
+  );
+} catch (e) {
+  // Bluetooth is off, not permitted, or not supported on this device.
+}
+
+// Later, with the printer the user picked:
+if (await thermal.connect(printer)) {
+  final profile = await CapabilityProfile.load();
+  final generator = Generator(PaperSize.mm58, profile);
+  final printed = await thermal.printData(printer, [
+    ...generator.text('Hello printer', styles: const PosStyles(bold: true)),
+    ...generator.feed(2),
+    ...generator.cut(),
+  ]);
+
+  // Or capture a widget and print it as an image:
+  await thermal.printWidget(context, printer: printer, widget: receipt);
+}
+
+// When you are done scanning:
+await thermal.stopScan();
+await subscription.cancel();
+```
+
+`printData` and `printWidget` return whether every byte reached the printer.
+Jobs sent to one printer at the same time print one after another, never
+mixed. The [example app](example/lib/main.dart) shows a complete screen.
+
+## Network printers
 
 There is no LAN scan, so create network printers from their IP address, as
 `host` or `host:port` (port 9100 by default):
@@ -135,85 +145,85 @@ await FlutterThermalPrinter.instance.printData(printer, bytes);
 ```
 
 Without `connect()`, each print opens and closes its own connection.
+`FlutterThermalPrinterNetwork` is still available if you want the socket
+client on its own.
 
----
+## macOS and Windows print queues
 
-## Printer Model Class
+Installed queues are typed by where they send jobs:
+
+- **macOS**, by device URI: `usb://` is USB; `dnssd://`, `ipp://`,
+  `ipps://`, `http://`, `https://`, `socket://`, `lpd://` and `smb://` are
+  NETWORK.
+- **Windows**, by port: `USB001` is USB; `IP_…`, `WSD…` and shared queues
+  are NETWORK.
+
+Anything else (PDF, fax, file, serial) has no `connectionType` and appears
+only when a scan asks for both USB and NETWORK. `Printer.queueName` holds the
+queue, `Printer.deviceUri` the URI or port, and paused or offline queues
+report `isConnected: false`. Queues always print through the OS spooler, even
+when typed NETWORK; this does not discover uninstalled LAN printers.
+
+## Bluetooth connection timeout
 
 ```dart
-String? address;
+// For every BLE connection
+FlutterThermalPrinter.instance.bleConfig =
+    const BleConfig(connectionTimeout: Duration(seconds: 3));
+
+// For one call (also used for network printers)
+await FlutterThermalPrinter.instance.connect(
+  printer,
+  connectionTimeout: const Duration(seconds: 2),
+);
+```
+
+The default is 10 seconds for BLE and 5 seconds for network printers.
+`isBleTurnedOnStream` emits the current Bluetooth state and then every change.
+
+## Migrating to 3.0.0
+
+- `printData` and `printWidget` return `bool`; check it instead of assuming
+  success.
+- `chunkSize` is now the number of bytes per Bluetooth write, not the MTU.
+- `connectionStabilizationDelay` is now `connectionTimeout` (the old name
+  still works, deprecated).
+- `printWidget` no longer takes `printOnBle`.
+- `getPrinters()` throws when Bluetooth is off, not permitted or not
+  supported. Wrap it in `try`.
+- Bluetooth device IDs are lower-case (from `universal_ble` 3.4.2). Compare
+  saved addresses case-insensitively or save them again.
+- Android USB printers use their device path as `address`. Printers saved
+  with the old vendor-ID address still connect and print.
+- Windows queues report their real type, so a USB-only scan no longer lists
+  PDF, fax or network queues.
+- NETWORK printers now work through `connect()`, `printData()` and
+  `printWidget()`.
+- `PrinterManager.initialize()` and the unused platform-interface methods
+  (`convertImageToGrayscale`, `disconnect`, `stopScan`, `getPrinters`) are
+  gone.
+
+See the [changelog](CHANGELOG.md) for every change.
+
+## Printer model
+
+```dart
+String? address;          // BLE id, USB device path, host[:port] or queue name
 String? name;
-ConnectionType? connectionType;
+ConnectionType? connectionType; // BLE, USB, NETWORK, or null for other queues
 bool? isConnected;
 String? vendorId;
 String? productId;
+String? deviceUri;        // macOS device URI or Windows port of a queue
+String? queueName;        // macOS or Windows print queue
+bool get isSystemPrinter; // true for macOS and Windows queues
 ```
 
----
+## Contributing
 
-## Additional Features
-
-### Screenshot to Printer
-Easily capture and print widgets as images using the `printWidget` method.
-
-### Image Cropping for Long Prints
-Handles long data by cropping images and printing them in chunks to ensure seamless printing on devices with limited buffer capacity.
-
-### Connection Type Validation
-- Ensures `ConnectionType` compatibility and alerts when unsupported combinations are used. 
-
-### BLE State Monitoring
-Provides real-time monitoring for Bluetooth states, ensuring proactive error handling and reconnections.
-
-### BLE Connection Configuration
-Customize BLE connection behavior to optimize for different printer models:
-
-```dart
-// Global configuration (applies to all BLE connections)
-FlutterThermalPrinter.instance.bleConfig =
-    BleConfig(connectionTimeout: Duration(seconds: 3));
-
-// Per-connection override for specific devices
-await FlutterThermalPrinter.instance.connect(
-  printer,
-  connectionTimeout: Duration(seconds: 2),
-);
-
-// Default behavior (10 seconds) - no configuration needed
-await FlutterThermalPrinter.instance.connect(printer);
-```
-
-| Configuration | Use Case |
-|---------------|----------|
-| Global config | Set once for consistent behavior across all connections |
-| Per-call override | Fine-tune for specific printer models that connect faster/slower |
-| Default (10s) | Backwards compatible, works with most printers |
-
----
-
-## Notes and Recommendations
-
-- **Windows & MacOS Users:** Make sure you have the XPrinter driver installed on Windows for printer compatibility.  
-  Download the driver from [XPrinter Driver](https://www.xprintertech.com/drivers-2.html).
-
-- **Cross-Platform Usage:** Ensure Bluetooth permissions and configurations are set correctly for Android and iOS.
-
----
-
-## Contributing Guidelines
-
-We welcome contributions to enhance the plugin's functionality!  
-To contribute, please fork the repository, make changes, and submit a pull request.  
-For bug reports or feature requests, feel free to open an issue.
- 
-
----
+Contributions are welcome: fork the repository, make your change and open a
+pull request. For bugs or feature requests, open an issue.
 
 ## Contributors
 
 ![Contributors](https://contrib.rocks/image?repo=SunilDevX/flutter_thermal_printer)
-
-
-Feel free to contribute to this project and help make it better for everyone!
-
----

@@ -37,8 +37,8 @@ class PrinterManager {
 
   Stream<List<Printer>> get devicesStream => _devicesStream.stream;
 
-  StreamSubscription? _bleSubscription;
-  StreamSubscription? _usbSubscription;
+  StreamSubscription<Object?>? _bleSubscription;
+  StreamSubscription<Object?>? _usbSubscription;
   final Map<String, StreamSubscription<bool>> _bleConnectionSubscriptions =
       <String, StreamSubscription<bool>>{};
   Timer? _bleStateSyncTimer;
@@ -311,7 +311,7 @@ class PrinterManager {
 
           // Small delay between chunks to avoid overwhelming the device
           if (longData) {
-            await Future.delayed(const Duration(milliseconds: 10));
+            await Future<void>.delayed(const Duration(milliseconds: 10));
           }
         }
         return true;
@@ -466,7 +466,7 @@ class PrinterManager {
     if (generation != _queueScanGeneration) {
       return;
     }
-    _usbSubscription = Stream.periodic(
+    _usbSubscription = Stream<void>.periodic(
       refreshDuration,
     ).listen((_) => unawaited(guardedRefresh()));
   }
@@ -475,8 +475,10 @@ class PrinterManager {
   Future<List<Printer>> _macOSQueues() async {
     final records = await FlutterThermalPrinterPlatform.instance.startUsbScan();
     final printers = <Printer>[];
-    for (final record in records) {
-      final printer = Printer.fromJson(Map<String, dynamic>.from(record));
+    for (final record in records as List) {
+      final printer = Printer.fromJson(
+        Map<String, dynamic>.from(record as Map),
+      );
       final isConnected = await FlutterThermalPrinterPlatform.instance
           .isConnected(printer);
       printers.add(printer.copyWith(isConnected: isConnected));
@@ -487,16 +489,17 @@ class PrinterManager {
   Future<List<Printer>> _androidUsbPrinters() async {
     final records = await FlutterThermalPrinterPlatform.instance.startUsbScan();
     final printers = <Printer>[];
-    for (final map in records) {
+    for (final record in records as List) {
+      final map = record as Map;
       printers.add(
         Printer(
           vendorId: map['vendorId'].toString(),
           productId: map['productId'].toString(),
-          name: map['name'],
+          name: map['name'] as String?,
           connectionType: ConnectionType.USB,
           // The device path tells two printers of the same model apart.
           address: (map['address'] ?? map['vendorId']).toString(),
-          isConnected: map['connected'] ?? false,
+          isConnected: map['connected'] as bool? ?? false,
         ),
       );
     }
@@ -569,7 +572,7 @@ class PrinterManager {
             );
           }
         },
-        onError: (error) {
+        onError: (Object error) {
           log('BLE scan error: $error');
         },
       );
@@ -759,7 +762,7 @@ class PrinterManager {
               fallbackName: fallbackName,
             );
           },
-          onError: (error) {
+          onError: (Object error) {
             log('BLE connection stream error for $deviceId: $error');
           },
         );

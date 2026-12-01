@@ -51,6 +51,8 @@
 * Bluetooth prints start faster after the first one.
 * Windows: installed network printers appear in NETWORK scans.
 * Network printers now work through `connect()`, `printData()` and `printWidget()`.
+* Works with Flutter 3.38 and later, down from 3.41.
+* README: platform setup, quick start and 3.0.0 migration guide.
 
 ## 2.3.0
 

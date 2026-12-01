@@ -22,6 +22,19 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+  # pubspec.yaml promises Flutter 3.38; this keeps that promise honest.
+  minimum-flutter:
+    name: test (Flutter 3.38)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.x
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+
   build-example:
     name: build (${{ matrix.target }})
     needs: analyze-and-test

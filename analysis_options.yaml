@@ -12,9 +12,10 @@ analyzer:
     - ios/**
     - windows/**
     - macos/**
-  strong-mode:
-    implicit-casts: false
-    implicit-dynamic: false
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   errors:
     # treat missing required parameters as an error
     missing_required_param: error

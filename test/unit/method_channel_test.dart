@@ -70,7 +70,7 @@ void main() {
       test('returns device list', () async {
         final devices = await platform.startUsbScan();
 
-        expect(devices, isA<List>());
+        expect(devices, isA<List<Object?>>());
         expect(devices.length, 2);
         expect(devices[0]['name'], 'Printer1');
         expect(devices[1]['name'], 'Printer2');
