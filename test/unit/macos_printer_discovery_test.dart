@@ -186,6 +186,7 @@ void main() {
               address: '192.0.2.1',
               connectionType: ConnectionType.NETWORK,
             ),
+            connectionTimeout: const Duration(milliseconds: 50),
           ),
           isFalse,
         );

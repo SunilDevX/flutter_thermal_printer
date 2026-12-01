@@ -69,8 +69,9 @@ class FlutterThermalPrinter {
   /// Connect to a printer device
   ///
   /// [device] The printer device to connect to.
-  /// [connectionTimeout] How long to wait for a BLE printer to connect.
-  /// Defaults to [BleConfig.connectionTimeout].
+  /// [connectionTimeout] How long to wait for a BLE or network printer to
+  /// connect. Defaults to [BleConfig.connectionTimeout] for BLE and 5 seconds
+  /// for network.
   Future<bool> connect(
     Printer device, {
     Duration? connectionTimeout,

@@ -80,8 +80,12 @@ not discover uninstalled LAN printers or identify thermal/ESC/POS compatibility.
 the macOS queue ID. System queues continue printing through the native macOS
 backend, including `printWidget`; a Bonjour/IPPS URI is not passed to the raw
 TCP network printer API. The queue's `isConnected` value still indicates that it
-is installed, not that the physical printer is reachable. Other platforms retain
-their existing discovery mechanisms.
+is installed, not that the physical printer is reachable.
+
+Installed Windows queues work the same way. They are typed by port (`USB001` is
+USB; `IP_…`, `WSD…` and shared queues are NETWORK; PDF, fax, COM and LPT are
+unknown), `deviceUri` holds the port name, and paused or offline queues report
+`isConnected: false`.
 
 ## Bluetooth Services
 
@@ -116,6 +120,21 @@ their existing discovery mechanisms.
 | Disconnect printer             | ✅      | ✅  | ✅    | ✅      |
 | Print data                     | ✅      | ✅  | ✅    | ✅      |
 | Print widget                   | ✅      | ✅  | ✅    | ✅      |
+
+There is no LAN scan, so create network printers from their IP address, as
+`host` or `host:port` (port 9100 by default):
+
+```dart
+final printer = Printer(
+  name: 'Kitchen',
+  address: '192.168.1.50:9100',
+  connectionType: ConnectionType.NETWORK,
+);
+await FlutterThermalPrinter.instance.connect(printer); // optional
+await FlutterThermalPrinter.instance.printData(printer, bytes);
+```
+
+Without `connect()`, each print opens and closes its own connection.
 
 ---
 
